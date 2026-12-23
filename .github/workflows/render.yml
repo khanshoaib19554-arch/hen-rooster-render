@@ -1,0 +1,74 @@
+name: Hen Rooster Render
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: benchmark ya full
+        type: choice
+        options: [benchmark, full]
+        default: benchmark
+jobs:
+  benchmark:
+    if: inputs.mode == 'benchmark'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unzip project
+        run: |
+          unzip -q hen-rooster-50-million-years-project.zip -d project
+          ls project
+          find project -maxdepth 2 -name package.json
+      - name: Install
+        run: |
+          cd project/hen-rooster-50-million-years 2>/dev/null || cd project
+          pwd; npm install --no-audit --no-fund
+      - name: Benchmark 30 heavy frames
+        run: |
+          cd project/hen-rooster-50-million-years 2>/dev/null || cd project
+          mkdir -p out
+          time npx remotion render Video out/bench.mp4 --frames=240-269 --gl=swangle --concurrency=4 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=600000 --log=error
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/bench.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench
+          path: project/**/out/bench.mp4
+          retention-days: 3
+  render:
+    if: inputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        start: [0,150,300,450,600,750,900,1050,1200,1350,1500,1650,1800,1950,2100,2250,2400,2550,2700,2850,3000,3150,3300,3450,3600,3750,3900,4050,4200,4350,4500,4650,4800,4950,5100,5250]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unzip project
+        run: unzip -q hen-rooster-50-million-years-project.zip -d project
+      - name: Install
+        run: |
+          cd project/hen-rooster-50-million-years 2>/dev/null || cd project
+          npm install --no-audit --no-fund
+      - name: Render chunk
+        run: |
+          cd project/hen-rooster-50-million-years 2>/dev/null || cd project
+          mkdir -p out/chunks
+          START=${{ matrix.start }}
+          END=$((START+149))
+          NAME=$(printf 'chunk-%04d-%04d.mp4' $START $END)
+          echo "Rendering $NAME"
+          time npx remotion render Video out/chunks/$NAME --frames=$START-$END --gl=swangle --concurrency=4 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=600000 --log=error
+          ffprobe -v error -show_entries stream=width,height,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/chunks/$NAME
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.start }}
+          path: project/**/out/chunks/*.mp4
+          retention-days: 3
