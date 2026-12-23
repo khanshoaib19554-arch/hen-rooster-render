@@ -30,7 +30,7 @@ jobs:
         run: |
           cd project/hen-rooster-50-million-years 2>/dev/null || cd project
           mkdir -p out
-          time npx remotion render Video out/bench.mp4 --frames=240-269 --gl=swangle --concurrency=4 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=600000 --log=error
+          time npx remotion render Video out/bench.mp4 --frames=240-269 --gl=swangle --concurrency=2 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=600000 --log=error
           ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/bench.mp4
       - uses: actions/upload-artifact@v4
         with:
@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: 36
       matrix:
         start: [0,150,300,450,600,750,900,1050,1200,1350,1500,1650,1800,1950,2100,2250,2400,2550,2700,2850,3000,3150,3300,3450,3600,3750,3900,4050,4200,4350,4500,4650,4800,4950,5100,5250]
     steps:
@@ -65,7 +65,7 @@ jobs:
           END=$((START+149))
           NAME=$(printf 'chunk-%04d-%04d.mp4' $START $END)
           echo "Rendering $NAME"
-          time npx remotion render Video out/chunks/$NAME --frames=$START-$END --gl=swangle --concurrency=4 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=600000 --log=error
+          time npx remotion render Video out/chunks/$NAME --frames=$START-$END --gl=swangle --concurrency=2 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=600000 --log=error
           ffprobe -v error -show_entries stream=width,height,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/chunks/$NAME
       - uses: actions/upload-artifact@v4
         with:
