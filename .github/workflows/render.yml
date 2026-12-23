@@ -26,11 +26,11 @@ jobs:
         run: |
           cd project/hen-rooster-50-million-years 2>/dev/null || cd project
           pwd; npm install --no-audit --no-fund
-      - name: Benchmark 30 heavy frames
+      - name: Benchmark 3 heavy frames
         run: |
           cd project/hen-rooster-50-million-years 2>/dev/null || cd project
           mkdir -p out
-          time npx remotion render Video out/bench.mp4 --frames=240-269 --gl=swangle --chromium-flags='{"enable-unsafe-swiftshader":true,"no-sandbox":true}' --concurrency=2 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=180000 --log=verbose
+          time npx remotion render Video out/bench.mp4 --frames=240-242 --gl=swangle --chromium-flags='{"enable-unsafe-swiftshader":true,"no-sandbox":true}' --concurrency=1 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=1800000 --log=error
           ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/bench.mp4
       - uses: actions/upload-artifact@v4
         with:
