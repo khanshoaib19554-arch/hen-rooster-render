@@ -1,0 +1,78 @@
+name: Khargosh Short Render
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: benchmark ya full
+        type: choice
+        options: [benchmark, full]
+        default: benchmark
+jobs:
+  benchmark:
+    if: inputs.mode == 'benchmark'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unzip project
+        run: unzip -q khargosh-short-project.zip -d project
+      - name: Install
+        run: |
+          cd project/khargosh-short
+          npm install --no-audit --no-fund
+      - name: Benchmark heaviest frames (finale 1560-1589)
+        run: |
+          cd project/khargosh-short
+          mkdir -p out
+          time npx remotion render Video out/bench.mp4 --frames=1560-1589 --gl=swangle --concurrency=1 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=1800000 --chromium-flags='{"enable-unsafe-swiftshader":true,"no-sandbox":true}' --log=error
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/bench.mp4 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: khargosh-bench
+          path: project/khargosh-short/out/bench.mp4
+          retention-days: 3
+  render:
+    if: inputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 36
+      matrix:
+        start: [0,75,150,225,300,375,450,525,600,675,750,825,900,975,1050,1125,1200,1275,1350,1425,1500,1575,1650,1725]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unzip project
+        run: unzip -q khargosh-short-project.zip -d project
+      - name: Install
+        run: |
+          cd project/khargosh-short
+          npm install --no-audit --no-fund
+      - name: Ensure ffmpeg (guarded, never blocks render)
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          if command -v ffprobe >/dev/null 2>&1; then echo "ffprobe present"; else sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg || echo "ffmpeg install failed, continuing without probe"; fi
+      - name: Render chunk
+        run: |
+          cd project/khargosh-short
+          mkdir -p out/chunks
+          START=${{ matrix.start }}
+          END=$((START+74))
+          NAME=$(printf 'chunk-%04d-%04d.mp4' $START $END)
+          echo "Rendering $NAME"
+          time npx remotion render Video out/chunks/$NAME --frames=$START-$END --gl=swangle --concurrency=1 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=1800000 --chromium-flags='{"enable-unsafe-swiftshader":true,"no-sandbox":true}' --log=error
+          ffprobe -v error -show_entries stream=width,height,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/chunks/$NAME || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: khargosh-chunk-${{ matrix.start }}
+          path: project/khargosh-short/out/chunks/*.mp4
+          retention-days: 3
