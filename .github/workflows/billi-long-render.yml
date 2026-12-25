@@ -1,0 +1,78 @@
+name: Billi Long Render
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: benchmark ya full
+        type: choice
+        options: [benchmark, full]
+        default: benchmark
+jobs:
+  benchmark:
+    if: inputs.mode == 'benchmark'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unzip project
+        run: unzip -q billi-long-project.zip -d project
+      - name: Install
+        run: |
+          cd project/billi-long
+          npm install --no-audit --no-fund
+      - name: Benchmark heaviest frames (finale 1560-1589)
+        run: |
+          cd project/billi-long
+          mkdir -p out
+          time npx remotion render Video out/bench.mp4 --frames=1560-1589 --gl=swangle --concurrency=1 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=1800000 --chromium-flags='{"enable-unsafe-swiftshader":true,"no-sandbox":true}' --log=error
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/bench.mp4 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: billi-bench
+          path: project/billi-long/out/bench.mp4
+          retention-days: 3
+  render:
+    if: inputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 36
+      matrix:
+        start: [0,75,150,225,300,375,450,525,600,675,750,825,900,975,1050,1125,1200,1275,1350,1425,1500,1575,1650,1725,1800,1875,1950,2025,2100,2175,2250,2325,2400,2475,2550,2625,2700,2775,2850,2925,3000,3075,3150,3225,3300,3375,3450,3525,3600,3675,3750,3825,3900,3975,4050,4125,4200,4275,4350,4425,4500,4575,4650,4725,4800,4875,4950,5025,5100,5175,5250,5325]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unzip project
+        run: unzip -q billi-long-project.zip -d project
+      - name: Install
+        run: |
+          cd project/billi-long
+          npm install --no-audit --no-fund
+      - name: Ensure ffmpeg (guarded, never blocks render)
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          if command -v ffprobe >/dev/null 2>&1; then echo "ffprobe present"; else sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg || echo "ffmpeg install failed, continuing without probe"; fi
+      - name: Render chunk
+        run: |
+          cd project/billi-long
+          mkdir -p out/chunks
+          START=${{ matrix.start }}
+          END=$((START+74))
+          NAME=$(printf 'chunk-%04d-%04d.mp4' $START $END)
+          echo "Rendering $NAME"
+          time npx remotion render Video out/chunks/$NAME --frames=$START-$END --gl=swangle --concurrency=1 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=1800000 --chromium-flags='{"enable-unsafe-swiftshader":true,"no-sandbox":true}' --log=error
+          ffprobe -v error -show_entries stream=width,height,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/chunks/$NAME || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: billi-chunk-${{ matrix.start }}
+          path: project/billi-long/out/chunks/*.mp4
+          retention-days: 3
