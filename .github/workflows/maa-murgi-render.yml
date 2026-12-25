@@ -27,7 +27,7 @@ jobs:
         run: |
           cd project/maa-murgi
           mkdir -p out
-          time npx remotion render Video out/bench.mp4 --frames=1620-1649 --gl=swangle --concurrency=1 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=1800000 --chromium-flags='{"enable-unsafe-swiftshader":true,"no-sandbox":true}' --log=error
+          time npx remotion render Video out/bench.mp4 --frames=1620-1649 --gl=swangle --concurrency=1 --codec=h264 --crf=14 --pixel-format=yuv420p --image-format=png --scale=1 --color-space=bt709 --muted --timeout=1800000 --chromium-flags='{"enable-unsafe-swiftshader":true,"no-sandbox":true}' --log=error
           ffprobe -v error -show_entries stream=width,height,r_frame_rate,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/bench.mp4 || true
       - uses: actions/upload-artifact@v4
         if: always()
@@ -68,7 +68,7 @@ jobs:
           END=$((START+74))
           NAME=$(printf 'chunk-%04d-%04d.mp4' $START $END)
           echo "Rendering $NAME"
-          time npx remotion render Video out/chunks/$NAME --frames=$START-$END --gl=swangle --concurrency=1 --codec=h264 --crf=16 --pixel-format=yuv420p --muted --timeout=1800000 --chromium-flags='{"enable-unsafe-swiftshader":true,"no-sandbox":true}' --log=error
+          time npx remotion render Video out/chunks/$NAME --frames=$START-$END --gl=swangle --concurrency=1 --codec=h264 --crf=14 --pixel-format=yuv420p --image-format=png --scale=1 --color-space=bt709 --muted --timeout=1800000 --chromium-flags='{"enable-unsafe-swiftshader":true,"no-sandbox":true}' --log=error
           ffprobe -v error -show_entries stream=width,height,nb_frames -show_entries format=duration,size -of default=noprint_wrappers=1 out/chunks/$NAME || true
       - uses: actions/upload-artifact@v4
         if: always()
