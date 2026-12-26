@@ -1,0 +1,64 @@
+name: Octopus Short Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Render mode"
+        required: true
+        default: "full"
+        type: choice
+        options:
+          - benchmark
+          - full
+
+jobs:
+  render:
+    name: chunk-${{ matrix.start }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 36
+      matrix:
+        start: ${{ fromJSON(inputs.mode == 'benchmark' && '[0]' || '[0,75,150,225,300,375,450,525,600,675,750,825,900,975,1050,1125,1200,1275,1350,1425,1500,1575,1650,1725]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install system deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unzip > /dev/null
+          npx -y @puppeteer/browsers install chrome-headless-shell@stable --path /tmp/browsers || true
+      - name: Extract project
+        run: |
+          mkdir -p project
+          unzip -q octopus-short-project.zip -d project
+          ls project/octopus
+      - name: Install npm deps
+        working-directory: project/octopus
+        run: npm install --no-audit --no-fund
+      - name: Render chunk
+        working-directory: project/octopus
+        env:
+          START: ${{ matrix.start }}
+        run: |
+          END=$((START + 74))
+          echo "Rendering frames $START-$END"
+          npx remotion render Video "out/chunk-${START}.mp4" \
+            --frames="${START}-${END}" \
+            --gl=swangle \
+            --chromium-flags="--use-angle=swiftshader --enable-unsafe-swiftshader --no-sandbox --disable-dev-shm-usage" \
+            --concurrency=1 \
+            --crf=16 \
+            --image-format=jpeg \
+            --jpeg-quality=96 \
+            --log=verbose
+          ls -lh out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: octopus-chunk-${{ matrix.start }}
+          path: project/octopus/out/chunk-${{ matrix.start }}.mp4
+          retention-days: 7
