@@ -49,7 +49,7 @@ jobs:
           END=$((START + 74))
           mkdir -p out
           echo "Rendering frames $START-$END"
-          npx remotion render src/index.ts Video "out/chunk-${START}.mp4" --frames=${START}-${END} --concurrency=1 --gl=swangle --chromium-flags='{"--use-angle":"swiftshader","--enable-unsafe-swiftshader":true,"--no-sandbox":true,"--disable-dev-shm-usage":true}' --crf=16 --image-format=jpeg --jpeg-quality=96 --log=verbose
+          npx remotion render src/index.ts Video "out/chunk-${START}.mp4" --frames=${START}-${END} --concurrency=1 --gl=swangle --chromium-flags='{"use-angle":"swiftshader","enable-unsafe-swiftshader":true,"no-sandbox":true,"disable-dev-shm-usage":true}' --crf=16 --image-format=jpeg --jpeg-quality=96 --log=verbose
           ls -lh out/
       - name: Upload chunk artifact
         uses: actions/upload-artifact@v4
