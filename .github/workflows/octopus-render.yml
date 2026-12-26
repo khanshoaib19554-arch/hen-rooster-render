@@ -42,7 +42,7 @@ jobs:
       - name: Install npm dependencies
         working-directory: octopus
         run: npm install --no-audit --no-fund
-      - name: Render chunk frames ${{ matrix.start }} to ${{ matrix.start + 74 }}
+      - name: Render chunk
         working-directory: octopus
         run: |
           START=${{ matrix.start }}
