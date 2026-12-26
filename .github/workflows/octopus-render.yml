@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Render mode"
+        description: 'benchmark = 1 chunk (0-74) timing test; full = all 24 chunks (1800 frames)'
         required: true
-        default: "full"
+        default: 'full'
         type: choice
         options:
           - benchmark
@@ -14,51 +14,47 @@ on:
 
 jobs:
   render:
+    if: ${{ inputs.mode == 'full' }}
     name: chunk-${{ matrix.start }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       max-parallel: 36
       matrix:
-        start: ${{ fromJSON(inputs.mode == 'benchmark' && '[0]' || '[0,75,150,225,300,375,450,525,600,675,750,825,900,975,1050,1125,1200,1275,1350,1425,1500,1575,1650,1725]') }}
+        start: [0, 75, 150, 225, 300, 375, 450, 525, 600, 675, 750, 825, 900, 975, 1050, 1125, 1200, 1275, 1350, 1425, 1500, 1575, 1650, 1725]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
         with:
-          node-version: "22"
-      - name: Install system deps
+          node-version: '20'
+      - name: Install system dependencies
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq unzip > /dev/null
-          npx -y @puppeteer/browsers install chrome-headless-shell@stable --path /tmp/browsers || true
-      - name: Extract project
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg unzip libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libxshmfence1
+      - name: Unzip project
         run: |
-          mkdir -p project
-          unzip -q octopus-short-project.zip -d project
-          ls project/octopus
-      - name: Install npm deps
-        working-directory: project/octopus
+          unzip -o octopus-short-project.zip
+          ls -la
+          ls -la octopus
+      - name: Install npm dependencies
+        working-directory: octopus
         run: npm install --no-audit --no-fund
-      - name: Render chunk
-        working-directory: project/octopus
-        env:
-          START: ${{ matrix.start }}
+      - name: Render chunk frames ${{ matrix.start }} to ${{ matrix.start + 74 }}
+        working-directory: octopus
         run: |
+          START=${{ matrix.start }}
           END=$((START + 74))
+          mkdir -p out
           echo "Rendering frames $START-$END"
-          npx remotion render Video "out/chunk-${START}.mp4" \
-            --frames="${START}-${END}" \
-            --gl=swangle \
-            --chromium-flags="--use-angle=swiftshader --enable-unsafe-swiftshader --no-sandbox --disable-dev-shm-usage" \
-            --concurrency=1 \
-            --crf=16 \
-            --image-format=jpeg \
-            --jpeg-quality=96 \
-            --log=verbose
+          npx remotion render src/index.ts Video "out/chunk-${START}.mp4" --frames=${START}-${END} --concurrency=1 --gl=swangle --chromium-flags='{"--use-angle":"swiftshader","--enable-unsafe-swiftshader":true,"--no-sandbox":true,"--disable-dev-shm-usage":true}' --crf=16 --image-format=jpeg --jpeg-quality=96 --log=verbose
           ls -lh out/
-      - uses: actions/upload-artifact@v4
+      - name: Upload chunk artifact
+        uses: actions/upload-artifact@v4
         with:
           name: octopus-chunk-${{ matrix.start }}
-          path: project/octopus/out/chunk-${{ matrix.start }}.mp4
-          retention-days: 7
+          path: octopus/out/chunk-${{ matrix.start }}.mp4
+          if-no-files-found: error
+          retention-days: 30
